@@ -1,4 +1,3 @@
-
 """Sprint 6 regression tests for registration security and account integrity."""
 
 import pytest
@@ -24,9 +23,7 @@ def test_registration_stores_hashed_password(client, db):
 
     assert response.status_code == 201
 
-    user = db.scalar(
-        select(User).where(User.username == "sprint6_secure_user")
-    )
+    user = db.scalar(select(User).where(User.username == "sprint6_secure_user"))
 
     assert user is not None
     assert user.hashed_password != password
@@ -62,9 +59,7 @@ def test_duplicate_username_preserves_existing_account(client, db, seeded_user):
 
     # The rejected account must not be inserted.
     replacement = db.scalar(
-        select(User).where(
-            User.email == "attempted_replacement@example.com"
-        )
+        select(User).where(User.email == "attempted_replacement@example.com")
     )
 
     assert replacement is None
