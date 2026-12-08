@@ -33,10 +33,17 @@ export function Map() {
       setIsLoading(false)
     })
 
-    map.on("error", () => {
-      setMapError("Unable to load the map.")
-      setIsLoading(false)
-    })
+    map.on("error", (event) => {
+  console.error("Mapbox error:", event.error)
+
+  setMapError(
+    event.error?.message
+      ? `Unable to load the map: ${event.error.message}`
+      : "Unable to load the map."
+  )
+
+  setIsLoading(false)
+})
 
     return () => {
       map.remove()
