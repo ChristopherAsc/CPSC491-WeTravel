@@ -64,6 +64,67 @@ describe("Itinerary", () => {
     expect(screen.getByRole("button", {name: /^california weekend/i})).toHaveAttribute("aria-current", "true")
   })
 
+  it("keeps the remaining destination and notes after removal and remounting", () => {
+    const first = render(<Itinerary />)
+    createTrip()
+    const name = screen.getByRole("textbox", { name: /place name/i })
+    const notes = screen.getByRole("textbox", { name: /notes/i })
+    const add = screen.getByRole("button", { name: /add destination/i })
+    fireEvent.change(name, { target: { value: "Golden Gate Bridge" } })
+    fireEvent.change(notes, { target: { value: "Take photos" } })
+    fireEvent.click(add)
+    fireEvent.change(name, { target: { value: "Fisherman's Wharf" } })
+    fireEvent.change(notes, { target: { value: "Visit the waterfront" } })
+    fireEvent.click(add)
+    fireEvent.click(screen.getByRole("button", { name: "Remove Golden Gate Bridge" }))
+    first.unmount()
+    render(<Itinerary />)
+    expect(screen.getByText("Fisherman's Wharf")).toBeInTheDocument()
+    expect(screen.getByText("Visit the waterfront")).toBeInTheDocument()
+    expect(screen.queryByText("Golden Gate Bridge")).not.toBeInTheDocument()
+  })
+
+  it("keeps the trip form open when saving fails", () => {
+    render(<Itinerary />)
+    createTrip("Existing trip")
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("Storage full")
+    })
+    createTrip("Unsaved trip")
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not save/i)
+    expect(screen.getByRole("textbox", { name: /trip name/i })).toHaveValue("Unsaved trip")
+    expect(screen.getByRole("heading", { name: "Existing trip" })).toBeInTheDocument()
+  })
+
+  it("preserves destination inputs when saving fails", () => {
+    render(<Itinerary />)
+    createTrip()
+    const name = screen.getByRole("textbox", { name: /place name/i })
+    const notes = screen.getByRole("textbox", { name: /notes/i })
+    fireEvent.change(name, { target: { value: "Golden Gate Bridge" } })
+    fireEvent.change(notes, { target: { value: "Take photos" } })
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("Storage full")
+    })
+    fireEvent.click(screen.getByRole("button", { name: /add destination/i }))
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not save/i)
+    expect(name).toHaveValue("Golden Gate Bridge")
+    expect(notes).toHaveValue("Take photos")
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")[0].destinations).toEqual([])
+  })
+
+  it("keeps the selected itinerary when deleting it fails", () => {
+    render(<Itinerary />)
+    createTrip()
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("Storage full")
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Delete itinerary California weekend" }))
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not save/i)
+    expect(screen.getByRole("heading", { name: "California weekend" })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")).toHaveLength(1)
+  })
+
   it("deletes an itinerary from the page and localStorage", () => {
     render(<Itinerary />)
     createTrip()

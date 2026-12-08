@@ -40,8 +40,10 @@ function Itinerary() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
       setTrips(next)
       setMessage("")
+      return true
     } catch {
       setMessage("Could not save your draft in this browser. Check available storage.")
+      return false
     }
   }
 
@@ -50,7 +52,7 @@ function Itinerary() {
     const title = newTripTitle.trim()
     if (!title) return
     const trip: Trip = { id: newId(), title, destinations: [] }
-    commit([trip, ...trips])
+    if (!commit([trip, ...trips])) return
     setSelectedId(trip.id)
     setNewTripTitle("")
     setShowNewTrip(false)
@@ -65,7 +67,7 @@ function Itinerary() {
         id: newId(), name: destinationName.trim(), notes: destinationNotes.trim(),
       }],
     } : trip)
-    commit(next)
+    if (!commit(next)) return
     setDestinationName("")
     setDestinationNotes("")
   }
@@ -78,7 +80,7 @@ function Itinerary() {
 
   function removeTrip(id: string) {
     const next = trips.filter((trip) => trip.id !== id)
-    commit(next)
+    if (!commit(next)) return
     if (selectedId === id) setSelectedId(next[0]?.id ?? null)
   }
 
