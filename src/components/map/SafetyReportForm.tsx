@@ -19,7 +19,9 @@ export function SafetyReportForm() {
   const [suggestions, setSuggestions] = useState<MapboxSuggestion[]>([])
   const [selectedLocation, setSelectedLocation] =
     useState<LocationCoordinates | null>(null)
+
   const [sessionToken] = useState(() => crypto.randomUUID())
+
   const [submitError, setSubmitError] = useState("")
   const [successMessage, setSuccessMessage] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -42,6 +44,7 @@ export function SafetyReportForm() {
     setValue("location", value)
     setSelectedLocation(null)
     setSubmitError("")
+    setSuccessMessage("")
 
     if (value.trim().length < 2) {
       setSuggestions([])
@@ -49,15 +52,23 @@ export function SafetyReportForm() {
     }
 
     try {
-      const results = await suggestLocations(value, sessionToken)
+      const results = await suggestLocations(
+        value,
+        sessionToken
+      )
+
       setSuggestions(results)
     } catch {
       setSuggestions([])
     }
   }
 
-  async function handleSelectLocation(suggestion: MapboxSuggestion) {
+  async function handleSelectLocation(
+    suggestion: MapboxSuggestion
+  ) {
     try {
+      setSubmitError("")
+
       const location = await retrieveLocation(
         suggestion.mapbox_id,
         sessionToken
@@ -70,33 +81,86 @@ export function SafetyReportForm() {
       })
 
       setSuggestions([])
-      setSubmitError("")
     } catch {
-      setSubmitError("Unable to retrieve the selected location.")
+      setSubmitError(
+        "Unable to retrieve the selected location."
+      )
     }
   }
 
-  async function onSubmit(data: SafetyReportFormData) {
-    setSubmitError("")
-    setSuccessMessage("")
-
-    if (!selectedLocation) {
-      setSubmitError(
-        "Please select a location from the search results before submitting."
-      )
-      return
+  function getSuggestionLabel(
+    suggestion: MapboxSuggestion
+  ) {
+    if (suggestion.full_address) {
+      return suggestion.full_address
     }
 
+    if (
+      suggestion.name &&
+      suggestion.place_formatted
+    ) {
+      return `${suggestion.name}, ${suggestion.place_formatted}`
+    }
+
+    return (
+      suggestion.place_formatted ??
+      suggestion.name ??
+      "Location"
+    )
+  }
+
+  async function onSubmit(
+    data: SafetyReportFormData
+  ) {
+    setSubmitError("")
+    setSuccessMessage("")
+    setIsSubmitting(true)
+
     try {
-      setIsSubmitting(true)
+      let resolvedLocation = selectedLocation
+
+      /*
+       * If the user typed a location but did not click
+       * a dropdown result, automatically use Mapbox's
+       * best matching result.
+       */
+      if (!resolvedLocation) {
+        const results = await suggestLocations(
+          data.location,
+          sessionToken
+        )
+
+        if (results.length === 0) {
+          setSubmitError(
+            "We couldn't find that location. Try entering a city, state, street, or address."
+          )
+          return
+        }
+
+        resolvedLocation = await retrieveLocation(
+          results[0].mapbox_id,
+          sessionToken
+        )
+
+        setValue(
+          "location",
+          resolvedLocation.name,
+          {
+            shouldValidate: true,
+          }
+        )
+      }
 
       await createSafetyReport({
         report_type: data.reportType,
-        location: selectedLocation,
+        location: resolvedLocation,
         description: data.description,
       })
 
-      setSuccessMessage("Safety report submitted successfully.")
+      setSuccessMessage(
+        `Safety report submitted successfully for ${resolvedLocation.name}.`
+      )
+
       setSelectedLocation(null)
       setSuggestions([])
       reset()
@@ -117,11 +181,16 @@ export function SafetyReportForm() {
       className="space-y-4 rounded-lg border p-4"
     >
       <div>
-        <h2 className="text-xl font-semibold">Report a Safety Issue</h2>
+        <h2 className="text-xl font-semibold">
+          Report a Safety Issue
+        </h2>
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="reportType" className="text-sm font-medium">
+        <label
+          htmlFor="reportType"
+          className="text-sm font-medium"
+        >
           Report Type
         </label>
 
@@ -130,11 +199,25 @@ export function SafetyReportForm() {
           {...register("reportType")}
           className="w-full rounded-md border bg-background p-2"
         >
-          <option value="">Select a report type</option>
-          <option value="theft">Theft</option>
-          <option value="harassment">Harassment</option>
-          <option value="unsafe-area">Unsafe Area</option>
-          <option value="other">Other</option>
+          <option value="">
+            Select a report type
+          </option>
+
+          <option value="theft">
+            Theft
+          </option>
+
+          <option value="harassment">
+            Harassment
+          </option>
+
+          <option value="unsafe-area">
+            Unsafe Area
+          </option>
+
+          <option value="other">
+            Other
+          </option>
         </select>
 
         {errors.reportType && (
@@ -145,32 +228,35 @@ export function SafetyReportForm() {
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="location" className="text-sm font-medium">
+        <label
+          htmlFor="location"
+          className="text-sm font-medium"
+        >
           Location
         </label>
 
         <input
           id="location"
           type="text"
-          placeholder="Search for a location"
+          placeholder="Search for a city, street, address, or place"
           {...register("location")}
           onChange={handleLocationChange}
+          autoComplete="off"
           className="w-full rounded-md border bg-background p-2"
         />
 
         {suggestions.length > 0 && (
-          <div className="rounded-md border bg-background">
+          <div className="max-h-64 overflow-y-auto rounded-md border bg-background">
             {suggestions.map((suggestion) => (
               <button
                 key={suggestion.mapbox_id}
                 type="button"
-                onClick={() => handleSelectLocation(suggestion)}
-                className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                onClick={() =>
+                  handleSelectLocation(suggestion)
+                }
+                className="block w-full border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted"
               >
-                {suggestion.full_address ??
-                  suggestion.place_formatted ??
-                  suggestion.name ??
-                  "Location"}
+                {getSuggestionLabel(suggestion)}
               </button>
             ))}
           </div>
@@ -184,7 +270,10 @@ export function SafetyReportForm() {
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="description" className="text-sm font-medium">
+        <label
+          htmlFor="description"
+          className="text-sm font-medium"
+        >
           Description
         </label>
 
@@ -220,7 +309,9 @@ export function SafetyReportForm() {
         disabled={isSubmitting}
         className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
       >
-        {isSubmitting ? "Submitting..." : "Submit Report"}
+        {isSubmitting
+          ? "Submitting..."
+          : "Submit Report"}
       </button>
     </form>
   )

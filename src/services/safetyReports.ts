@@ -4,8 +4,10 @@ import { authFetch } from "@/auth/authFetch"
 export type MapboxSuggestion = {
   mapbox_id: string
   name?: string
+  address?: string
   full_address?: string
   place_formatted?: string
+  feature_type?: string
 }
 
 export type LocationCoordinates = {
@@ -25,9 +27,11 @@ export async function suggestLocations(
   sessionToken: string
 ): Promise<MapboxSuggestion[]> {
   const params = new URLSearchParams({
-    q: query,
+    q: query.trim(),
     session_token: sessionToken,
-    limit: "5",
+    limit: "10",
+    country: "US",
+    types: "place,city,locality,neighborhood,street,address,poi",
   })
 
   const response = await fetch(
@@ -40,7 +44,9 @@ export async function suggestLocations(
 
   const data = await response.json()
 
-  return Array.isArray(data.suggestions) ? data.suggestions : []
+  return Array.isArray(data.suggestions)
+    ? data.suggestions
+    : []
 }
 
 export async function retrieveLocation(
@@ -82,6 +88,7 @@ export async function retrieveLocation(
   return {
     name:
       feature.properties?.full_address ??
+      feature.properties?.place_formatted ??
       feature.properties?.name ??
       "Selected location",
     longitude: coordinates[0],
