@@ -379,12 +379,12 @@ export default function Profile() {
                 </div>
 
                 {postsLoading ? (
-                  <p role="status" className="text-sm text-gray-600">
+                  <p className="text-sm text-gray-600">
                     Loading your travel posts...
                   </p>
                 ) : postsError ? (
                   <div
-                    role="alert"
+                    role="status"
                     className="rounded-lg border border-red-200 bg-red-50 p-4"
                   >
                     <p className="text-sm text-red-700">
@@ -397,7 +397,7 @@ export default function Profile() {
                       className={`${secondaryClass} mt-3`}
                     >
                       <RefreshCw size={16} aria-hidden="true" />
-                      Try again
+                      Retry posts
                     </button>
                   </div>
                 ) : posts.length === 0 ? (

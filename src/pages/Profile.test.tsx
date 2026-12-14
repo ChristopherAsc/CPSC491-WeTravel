@@ -1,3 +1,4 @@
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
@@ -85,16 +86,36 @@ describe("Profile — Sprint 3 midterm prototype", () => {
 
   it("PROF-05: retries the profile request after a failure", async () => {
     signIn()
-    mockedAuthFetch
-      .mockRejectedValueOnce(new Error("Temporary error"))
-      .mockResolvedValueOnce(okResponse(mockUser))
+
+    let profileAttempts = 0
+
+    mockedAuthFetch.mockImplementation(async (url) => {
+      if (url === "/api/users/me/posts") {
+        return okResponse([])
+      }
+
+      if (url === "/api/users/me") {
+        profileAttempts += 1
+
+        if (profileAttempts === 1) {
+          throw new Error("Temporary error")
+        }
+
+        return okResponse(mockUser)
+      }
+
+      throw new Error(`Unexpected API request: ${url}`)
+    })
+
     renderProfile()
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Temporary error")
+
     fireEvent.click(screen.getByRole("button", { name: /try again/i }))
 
     expect(await screen.findByRole("heading", { name: "traveler9" })).toBeInTheDocument()
-    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledTimes(2))
+
+    await waitFor(() => expect(profileAttempts).toBe(2))
   })
 
   it("PROF-06: links to Create Post", async () => {
