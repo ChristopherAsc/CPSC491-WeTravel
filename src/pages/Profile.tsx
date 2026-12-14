@@ -22,6 +22,19 @@ type ProfileUser = {
   user_id?: number
 }
 
+type TravelPost = {
+  post_id: number
+  user_id: number
+  caption: string
+  media_url: string | null
+  location: {
+    name: string
+    latitude: number
+    longitude: number
+  }
+  created_at: string
+}
+
 const DRAFT_KEY = "wetravel_itinerary_drafts_v1"
 
 function readDraftCount(): number {
@@ -61,8 +74,21 @@ function parseUser(value: unknown): ProfileUser {
   return {
     username: user.username,
     email: typeof user.email === "string" ? user.email : undefined,
-    user_id: typeof user.user_id === "number" ? user.user_id : undefined,
+    user_id:
+      typeof user.user_id === "number"
+        ? user.user_id
+        : undefined,
   }
+}
+
+function formatPostDate(value: string): string {
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+
+  return date.toLocaleDateString()
 }
 
 const actionClass =
@@ -72,11 +98,19 @@ const secondaryClass =
   "inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#0D3B66] transition hover:bg-blue-50"
 
 export default function Profile() {
-  const [token] = useState(() => localStorage.getItem("access_token"))
+  const [token] = useState(() =>
+    localStorage.getItem("access_token"),
+  )
+
   const [user, setUser] = useState<ProfileUser | null>(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(Boolean(token))
   const [reload, setReload] = useState(0)
+
+  const [posts, setPosts] = useState<TravelPost[]>([])
+  const [postsLoading, setPostsLoading] = useState(Boolean(token))
+  const [postsError, setPostsError] = useState("")
+
   const [draftCount] = useState(readDraftCount)
 
   useEffect(() => {
@@ -86,8 +120,6 @@ export default function Profile() {
 
     async function loadProfile() {
       try {
-        // authFetch attaches the JWT and ends the session on a 401,
-        // so ProtectedRoute can send an expired session back to Login.
         const response = await authFetch("/api/users/me")
 
         if (!response.ok) {
@@ -122,9 +154,69 @@ export default function Profile() {
     }
   }, [token, reload])
 
+  useEffect(() => {
+    if (!token) return
+
+    let active = true
+
+    async function loadPosts() {
+      if (active) {
+        setPostsLoading(true)
+        setPostsError("")
+      }
+
+      try {
+        const response = await authFetch("/api/users/me/posts")
+
+        if (!response.ok) {
+          throw new Error(
+            `Failed to load travel posts: ${response.status}`,
+          )
+        }
+
+        const data: unknown = await response.json()
+
+        if (!Array.isArray(data)) {
+          throw new Error("Unexpected travel posts response")
+        }
+
+        const travelPosts = data as TravelPost[]
+
+        travelPosts.sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime(),
+        )
+
+        if (active) {
+          setPosts(travelPosts)
+          setPostsError("")
+        }
+      } catch (reason) {
+        if (active) {
+          setPostsError(
+            reason instanceof Error
+              ? reason.message
+              : "Could not load your travel posts",
+          )
+        }
+      } finally {
+        if (active) setPostsLoading(false)
+      }
+    }
+
+    void loadPosts()
+
+    return () => {
+      active = false
+    }
+  }, [token, reload])
+
   function retry() {
     setLoading(true)
+    setPostsLoading(true)
     setError("")
+    setPostsError("")
     setReload((value) => value + 1)
   }
 
@@ -141,7 +233,8 @@ export default function Profile() {
         </h1>
 
         <p className="mt-2 text-sm text-gray-600">
-          Your WeTravel identity, travel plans, and shared experiences in one place.
+          Your WeTravel identity, travel plans, and shared
+          experiences in one place.
         </p>
       </header>
 
@@ -156,7 +249,8 @@ export default function Profile() {
           </h2>
 
           <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">
-            Your account details and future travel activity will appear here after you sign in.
+            Your account details and travel activity will
+            appear here after you sign in.
           </p>
 
           <Link to="/login" className={`${actionClass} mt-5`}>
@@ -166,6 +260,8 @@ export default function Profile() {
         </section>
       ) : (
         <>
+          {/* USER PROFILE INFORMATION */}
+
           <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
             <div className="h-20 bg-[#0D3B66] sm:h-24" />
 
@@ -228,6 +324,9 @@ export default function Profile() {
 
           <div className="grid gap-5 md:grid-cols-[minmax(0,1.4fr)_minmax(260px,1fr)]">
             <div className="space-y-5">
+
+              {/* YOUR TRAVEL SPACE */}
+
               <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                 <div className="mb-4 flex items-center gap-2 text-[#0D3B66]">
                   <MapPin size={20} aria-hidden="true" />
@@ -238,7 +337,8 @@ export default function Profile() {
                 </div>
 
                 <p className="mb-4 text-sm text-gray-600">
-                  Jump back into exploring, sharing, or planning your next destination.
+                  Jump back into exploring, sharing, or
+                  planning your next destination.
                 </p>
 
                 <div className="flex flex-wrap gap-3">
@@ -259,32 +359,115 @@ export default function Profile() {
                 </div>
               </section>
 
+              {/* MY TRAVEL POSTS */}
+
               <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-                <div className="mb-3 flex items-center gap-2 text-[#0D3B66]">
-                  <FileText size={20} aria-hidden="true" />
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-[#0D3B66]">
+                    <FileText size={20} aria-hidden="true" />
 
-                  <h2 className="text-lg font-semibold">
-                    My travel posts
-                  </h2>
+                    <h2 className="text-lg font-semibold">
+                      My travel posts
+                    </h2>
+                  </div>
+
+                  {!postsLoading && !postsError && (
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#0D3B66]">
+                      {posts.length} {posts.length === 1 ? "post" : "posts"}
+                    </span>
+                  )}
                 </div>
 
-                <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
-                  <FileText
-                    size={28}
-                    className="mx-auto mb-2 text-gray-400"
-                    aria-hidden="true"
-                  />
-
-                  <p className="font-medium text-gray-800">
-                    Post history coming soon
+                {postsLoading ? (
+                  <p role="status" className="text-sm text-gray-600">
+                    Loading your travel posts...
                   </p>
+                ) : postsError ? (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 p-4"
+                  >
+                    <p className="text-sm text-red-700">
+                      {postsError}
+                    </p>
 
-                  <p className="mt-1 text-sm text-gray-600">
-                    Your posts will appear here when account-specific post retrieval is connected.
-                  </p>
-                </div>
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className={`${secondaryClass} mt-3`}
+                    >
+                      <RefreshCw size={16} aria-hidden="true" />
+                      Try again
+                    </button>
+                  </div>
+                ) : posts.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
+                    <FileText
+                      size={28}
+                      className="mx-auto mb-2 text-gray-400"
+                      aria-hidden="true"
+                    />
+
+                    <p className="font-medium text-gray-800">
+                      No travel posts yet
+                    </p>
+
+                    <p className="mt-1 text-sm text-gray-600">
+                      Share your first travel experience
+                      with the WeTravel community.
+                    </p>
+
+                    <Link
+                      to="/create-post"
+                      className={`${actionClass} mt-4`}
+                    >
+                      <Plus size={17} aria-hidden="true" />
+                      Create your first post
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {posts.map((post) => (
+                      <article
+                        key={post.post_id}
+                        className="overflow-hidden rounded-xl border border-gray-200 bg-white"
+                      >
+                        {post.media_url && (
+                          <img
+                            src={post.media_url}
+                            alt={`Travel photo from ${post.location.name}`}
+                            className="max-h-72 w-full object-cover"
+                            loading="lazy"
+                          />
+                        )}
+
+                        <div className="space-y-3 p-4">
+                          <p className="whitespace-pre-wrap text-sm text-gray-800">
+                            {post.caption}
+                          </p>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+                            <span className="inline-flex items-center gap-1 font-medium text-[#0D3B66]">
+                              <MapPin
+                                size={15}
+                                aria-hidden="true"
+                              />
+                              {post.location.name}
+                            </span>
+
+                            <span>
+                              {formatPostDate(post.created_at)}
+                            </span>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </section>
             </div>
+
+            {/* TRAVEL PLANNING */}
 
             <div className="space-y-5">
               <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
@@ -301,7 +484,9 @@ export default function Profile() {
                 </p>
 
                 <p className="mt-1 text-sm text-gray-600">
-                  Itinerary {draftCount === 1 ? "draft" : "drafts"} saved in this browser
+                  Itinerary{" "}
+                  {draftCount === 1 ? "draft" : "drafts"}{" "}
+                  saved in this browser
                 </p>
 
                 <Link
