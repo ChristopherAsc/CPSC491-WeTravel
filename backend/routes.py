@@ -495,14 +495,30 @@ def _mapbox_request(path: str, params: dict) -> dict:
 def suggest_places(
     q: str = Query(min_length=2, max_length=256),
     session_token: str = Query(min_length=8, max_length=128),
-    limit: int = Query(default=5, ge=1, le=10),
+    limit: int = Query(default=10, ge=1, le=10),
     near: str | None = Query(default=None, max_length=100),
+    country: str = Query(default="US", max_length=10),
+    types: str = Query(
+        default="place,city,locality,neighborhood,street,address,poi",
+        max_length=120,
+    ),
 ):
-    """Live, temporary Mapbox autocomplete; do not persist these results."""
-    params = {"q": q, "session_token": session_token, "limit": limit}
+    """Search Mapbox for cities, neighborhoods, streets, addresses, and POIs."""
+
+    params = {
+        "q": q,
+        "session_token": session_token,
+        "limit": limit,
+        "country": country,
+        "types": types,
+        "language": "en",
+    }
+
     if near:
         params["near"] = near
+
     payload = _mapbox_request("suggest", params)
+
     return {"suggestions": payload.get("suggestions", [])}
 
 

@@ -13,6 +13,7 @@ export function Map() {
   const [mapInstance, setMapInstance] = useState<mapboxgl.Map | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [mapError, setMapError] = useState<string | null>(null)
+  const [showSafetyReports, setShowSafetyReports] = useState(true)
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current || !token) return
@@ -34,16 +35,16 @@ export function Map() {
     })
 
     map.on("error", (event) => {
-  console.error("Mapbox error:", event.error)
+      console.error("Mapbox error:", event.error)
 
-  setMapError(
-    event.error?.message
-      ? `Unable to load the map: ${event.error.message}`
-      : "Unable to load the map."
-  )
+      setMapError(
+        event.error?.message
+          ? `Unable to load the map: ${event.error.message}`
+          : "Unable to load the map."
+      )
 
-  setIsLoading(false)
-})
+      setIsLoading(false)
+    })
 
     return () => {
       map.remove()
@@ -63,24 +64,49 @@ export function Map() {
   }
 
   return (
-    <div className="relative">
-      {isLoading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/80">
-          <p className="text-sm text-muted-foreground">Loading map...</p>
-        </div>
-      )}
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <input
+          id="showSafetyReports"
+          type="checkbox"
+          checked={showSafetyReports}
+          onChange={(event) =>
+            setShowSafetyReports(event.target.checked)
+          }
+        />
 
-      <div
-        ref={mapContainerRef}
-        className="h-[500px] w-full rounded-lg"
-      />
+        <label
+          htmlFor="showSafetyReports"
+          className="text-sm font-medium"
+        >
+          Show safety reports
+        </label>
+      </div>
 
-      {mapInstance && (
-  <>
-    <MarkerLayer map={mapInstance} />
-    <SafetyLayer map={mapInstance} />
-  </>
-)}
+      <div className="relative">
+        {isLoading && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-background/80">
+            <p className="text-sm text-muted-foreground">
+              Loading map...
+            </p>
+          </div>
+        )}
+
+        <div
+          ref={mapContainerRef}
+          className="h-[500px] w-full rounded-lg"
+        />
+
+        {mapInstance && (
+          <>
+            <MarkerLayer map={mapInstance} />
+
+            {showSafetyReports && (
+              <SafetyLayer map={mapInstance} />
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

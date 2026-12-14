@@ -1,30 +1,18 @@
 import { useEffect } from "react"
 import mapboxgl from "mapbox-gl"
 
-type SafetyPoint = {
-  id: number
-  reportType: string
-  longitude: number
-  latitude: number
-  description: string
-}
+import { API_BASE_URL } from "@/api_configs"
 
-const sampleSafetyPoints: SafetyPoint[] = [
-  {
-    id: 1,
-    reportType: "unsafe-area",
-    longitude: -117.925,
-    latitude: 33.87,
-    description: "Sample safety report",
-  },
-  {
-    id: 2,
-    reportType: "theft",
-    longitude: -117.914,
-    latitude: 33.837,
-    description: "Sample theft report",
-  },
-]
+type SafetyReport = {
+  report_id: number
+  report_type: string
+  description?: string | null
+  location: {
+    name: string
+    latitude: number
+    longitude: number
+  }
+}
 
 type SafetyLayerProps = {
   map: mapboxgl.Map
@@ -32,28 +20,69 @@ type SafetyLayerProps = {
 
 export function SafetyLayer({ map }: SafetyLayerProps) {
   useEffect(() => {
-    const markers = sampleSafetyPoints.map((point) => {
-      const popup = new mapboxgl.Popup({
-        offset: 24,
-      }).setHTML(
-        `<strong>${point.reportType}</strong><br />${point.description}`
-      )
+    let isActive = true
+    const markers: mapboxgl.Marker[] = []
 
-      const element = document.createElement("div")
+    async function loadSafetyReports() {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/safety-reports`
+        )
 
-      element.className =
-        "h-4 w-4 rounded-full border-2 border-white bg-red-500 shadow"
+        if (!response.ok) {
+          throw new Error(
+            `Failed to load safety reports (${response.status})`
+          )
+        }
 
-      return new mapboxgl.Marker({
-        element,
-      })
-        .setLngLat([point.longitude, point.latitude])
-        .setPopup(popup)
-        .addTo(map)
-    })
+        const reports: SafetyReport[] = await response.json()
+
+        if (!isActive) {
+          return
+        }
+
+        reports.forEach((report) => {
+          const popup = new mapboxgl.Popup({
+            offset: 24,
+          }).setHTML(
+            `<strong>${report.report_type}</strong><br />` +
+              `${report.location.name}<br />` +
+              `${report.description ?? "No description provided"}`
+          )
+
+          const element = document.createElement("div")
+
+          element.className =
+            "h-4 w-4 rounded-full border-2 border-white bg-red-500 shadow"
+
+          const marker = new mapboxgl.Marker({
+            element,
+          })
+            .setLngLat([
+              report.location.longitude,
+              report.location.latitude,
+            ])
+            .setPopup(popup)
+            .addTo(map)
+
+          markers.push(marker)
+        })
+      } catch (error) {
+        console.error(
+          "Unable to load safety reports:",
+          error
+        )
+      }
+    }
+
+    void loadSafetyReports()
 
     return () => {
-      markers.forEach((marker) => marker.remove())
+      isActive = false
+
+      markers.forEach((marker) => {
+        marker.remove()
+      })
     }
   }, [map])
 
