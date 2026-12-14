@@ -519,9 +519,7 @@ def suggest_places(
 
     payload = _mapbox_request("suggest", params)
 
-    return {
-        "suggestions": payload.get("suggestions", [])
-    }
+    return {"suggestions": payload.get("suggestions", [])}
 
 
 @router.get("/locations/search/retrieve/{mapbox_id:path}")
