@@ -31,6 +31,12 @@ describe("Itinerary", () => {
     expect(screen.getByText("Your next trip starts here")).toBeInTheDocument()
   })
 
+  it("shows local storage information without a save error on initial load", () => {
+    render(<Itinerary />)
+    expect(screen.getByRole("note")).toHaveTextContent(/saved in this browser only/i)
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
   it("creates an itinerary and saves it in localStorage", () => {
     render(<Itinerary />)
     createTrip()
@@ -111,6 +117,28 @@ describe("Itinerary", () => {
     expect(name).toHaveValue("Golden Gate Bridge")
     expect(notes).toHaveValue("Take photos")
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")[0].destinations).toEqual([])
+  })
+
+  it("clears the save error after successfully retrying a destination", () => {
+    render(<Itinerary />)
+    createTrip()
+    const name = screen.getByRole("textbox", { name: /place name/i })
+    const notes = screen.getByRole("textbox", { name: /notes/i })
+    const add = screen.getByRole("button", { name: /add destination/i })
+    fireEvent.change(name, { target: { value: "Golden Gate Bridge" } })
+    fireEvent.change(notes, { target: { value: "Take photos" } })
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("Storage full")
+    })
+    fireEvent.click(add)
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not save/i)
+    fireEvent.click(add)
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(name).toHaveValue("")
+    expect(notes).toHaveValue("")
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")[0].destinations).toEqual([
+      { id: "trip-2", name: "Golden Gate Bridge", notes: "Take photos" },
+    ])
   })
 
   it("keeps the selected itinerary when deleting it fails", () => {

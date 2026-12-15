@@ -42,7 +42,7 @@ function Itinerary() {
       setMessage("")
       return true
     } catch {
-      setMessage("Could not save your draft in this browser. Check available storage.")
+      setMessage("Could not save your draft in this browser. Check storage permissions or available space, then try again.")
       return false
     }
   }
@@ -95,9 +95,9 @@ function Itinerary() {
         <button type="button" onClick={() => setShowNewTrip(true)} className="inline-flex items-center gap-2 rounded-lg bg-[#0D3B66] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#155383]"><Plus size={18} /> New itinerary</button>
       </header>
 
-      <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-        <strong>UI preview:</strong> Your itinerary drafts are saved only in this browser. Account syncing, database storage, and destination search will be connected later.
-      </div>
+      <p role="note" className="text-sm text-gray-600">
+        Itineraries are saved in this browser only. They are not synced across accounts or devices.
+      </p>
       {message && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{message}</p>}
 
       {showNewTrip && (
